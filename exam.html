@@ -33,6 +33,19 @@
   .top-btn{ background:transparent; border:1.4px solid rgba(255,255,255,.45); color:#fff;
             border-radius:999px; padding:6px 12px; font-size:0.76rem; cursor:pointer; }
 
+  /* Language switch INSIDE the exam. The exam deliberately renders no site
+     chrome, which also removed the only way to change language — a student
+     who started in English was stuck there for all 100 questions. The
+     ne:lang listener at the bottom of this file already re-renders the
+     question text, so only the control itself was missing.
+     applyLang() puts .active on any .lang-toggle button, hence both classes. */
+  .lang-exam{ display:inline-flex; border:1.4px solid rgba(255,255,255,.45);
+              border-radius:999px; overflow:hidden; flex:none; }
+  .lang-exam button{ background:transparent; border:0; color:rgba(255,255,255,.78);
+                     font:inherit; font-size:0.72rem; line-height:1; padding:6px 10px;
+                     cursor:pointer; }
+  .lang-exam button.active{ background:#fff; color:var(--navy); font-weight:700; }
+
   .qbar{ display:flex; align-items:center; gap:8px; padding:9px 14px; background:#fff; border-bottom:1px solid var(--line); }
   .qnum{ font-weight:700; color:var(--navy); font-size:0.9rem; }
   .qdiff{ font-size:0.66rem; padding:2px 8px; border-radius:999px; }
@@ -156,6 +169,10 @@
     <div class="exam-top-inner">
       <span class="timer" id="timer">--:--</span>
       <span class="paper-id" id="paper-id"></span>
+      <span class="lang-toggle lang-exam">
+        <button data-lang="en" onclick="setLang('en')">EN</button>
+        <button data-lang="kn" onclick="setLang('kn')">ಕನ್ನಡ</button>
+      </span>
       <button class="top-btn" id="btn-exit" onclick="exitExam()"></button>
     </div>
   </div>
@@ -184,6 +201,13 @@
   </div>
 
   <div class="bottom">
+    <!-- Submit was only reachable through All -> Submit exam, two taps deep
+         inside a modal. A student who had finished could not see any way to
+         hand the paper in. Same confirmSubmit() the palette calls. -->
+    <div class="bottom-row" style="margin-bottom:8px">
+      <button class="btn btn-navy" onclick="confirmSubmit()"
+              data-en="Submit exam" data-kn="ಪರೀಕ್ಷೆ ಸಲ್ಲಿಸಿ">Submit exam</button>
+    </div>
     <div class="bottom-row">
       <button class="btn btn-ghost" onclick="go(-1)" data-en="Back" data-kn="ಹಿಂದೆ">Back</button>
       <button class="btn btn-ghost" onclick="toggleMark()" id="btn-mark"
@@ -270,7 +294,8 @@
 
     <div class="msg" id="gate-msg"></div>
     <div class="msg msg-info" id="gate-warn" style="margin-top:10px"></div>
-    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="notNow()"
+    <button class="btn btn-ghost btn-block" style="margin-top:10px" id="gate-notnow"
+            onclick="notNow()"
             data-en="Not now" data-kn="ಈಗ ಬೇಡ">Not now</button>
   </div>
 </div>
@@ -794,6 +819,15 @@ async function notNow() {
       ? 'ಈಗ ಹೋದರೆ ನಿಮ್ಮ ಅಂಕ ಉಳಿಯುವುದಿಲ್ಲ.'
       : 'Your score will not be saved if you leave now.';
     w.classList.add('show');
+    // The first tap used to show this warning and nothing else, so the button
+    // looked dead and students reported that submitting did not work. Saying
+    // what the next tap does makes the second press a deliberate choice.
+    const b = document.getElementById('gate-notnow');
+    if (b) {
+      b.dataset.en = 'Show my score without saving';
+      b.dataset.kn = 'ಉಳಿಸದೆ ನನ್ನ ಅಂಕ ತೋರಿಸಿ';
+      b.textContent = lang() === 'kn' ? b.dataset.kn : b.dataset.en;
+    }
     return;
   }
   closeGateTrap();

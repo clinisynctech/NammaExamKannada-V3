@@ -195,8 +195,18 @@
           '<span class="cat-icon">' + catIcon(cat.nameEn || '') + '</span>' +
           '<span>' +
             '<span class="cat-name">' + esc(catName) + '</span>' +
-            '<span class="cat-meta">' + posts.length + ' posts · ' + papers + ' papers' +
-              (free ? ' · <b style="color:var(--green)">' + free + ' free</b>' : '') +
+            // The counts used to be plain English text, so switching to
+            // Kannada left "6 posts · 12 papers · 1 free" sitting under a
+            // Kannada department name. applyLang swaps textContent on any
+            // [data-en] element, so each piece carries both languages — and
+            // the free count stays its own <b> so it keeps the green.
+            '<span class="cat-meta">' +
+              '<span data-en="' + posts.length + ' posts · ' + papers + ' papers"' +
+                   ' data-kn="' + posts.length + ' ಹುದ್ದೆಗಳು · ' + papers + ' ಪತ್ರಿಕೆಗಳು">' +
+                posts.length + ' posts · ' + papers + ' papers</span>' +
+              (free ? '<b style="color:var(--green)"' +
+                      ' data-en=" · ' + free + ' free"' +
+                      ' data-kn=" · ' + free + ' ಉಚಿತ"> · ' + free + ' free</b>' : '') +
             '</span>' +
           '</span>' +
           '<span class="cat-chev">' +

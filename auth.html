@@ -67,8 +67,12 @@
   .btn-primary:disabled{ opacity:0.6; cursor:not-allowed; }
 
   .msg{ font-size:0.85rem; padding:10px 12px; border-radius:8px; margin-bottom:16px; display:none; }
-  .msg.error{ background:var(--red-soft); color:var(--red); display:block; }
-  .msg.info{ background:var(--navy-soft); color:var(--navy); display:block; }
+  .msg.error{ background:var(--red-soft); color:var(--red); }
+  .msg.info{ background:var(--navy-soft); color:var(--navy); }
+  /* Only show a message box once it HAS a message. The error divs carry
+     class="msg error" from page load, so "display:block" on .msg.error drew
+     an empty pink bar above the login form before anything had gone wrong. */
+  .msg:not(:empty){ display:block; }
 
   .switcher{ text-align:center; font-size:0.82rem; color:var(--ink-soft); margin-top:18px; }
   .switcher button{ background:none; border:none; color:var(--navy); font-weight:700; cursor:pointer; text-decoration:underline; }
