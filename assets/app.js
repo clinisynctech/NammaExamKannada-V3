@@ -31,8 +31,12 @@ const SITE = {
   price: 49,
   // Question images. The Sheet stores the filename WITHOUT .png and the app
   // appends it — a deliberate data-entry convention carried over from v2.
-  // Confirm this folder matches where the files actually live before import.
-  imageBase: 'images/questions/',
+  //
+  // This MUST match where the files actually sit. They are in web/images/,
+  // not in a questions/ subfolder: with 'images/questions/' every one of the
+  // 166 image questions asked for a path that does not exist and silently
+  // showed a broken image. Verified live against the deployed site.
+  imageBase: 'images/',
   // Where students report a missing question, image or option.
   reportForm: 'https://forms.gle/kor6b8QitLLf28We6',
 };
