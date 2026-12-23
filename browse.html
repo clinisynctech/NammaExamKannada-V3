@@ -91,10 +91,40 @@
 <script>
   renderChrome('browse');
 
-  const CACHE_KEY = 'ne_catalog_v3';
   const CACHE_TTL = 5 * 60 * 1000;
   let catalog = null;
   let query = '';
+
+  /* --------------------------------------------------------------------
+     Subscribers were being shown "Unlock" on papers they had paid for.
+
+     get_catalog() is anonymous - it takes no mobile number and never looks
+     at subscription_status, so it can only ever mark a paper 'free' or
+     'locked'. browse.html called it even when a student was signed in, so
+     a paying subscriber saw the same locked view as a stranger. Access
+     itself was never broken: start_exam and submit_exam check the
+     subscription properly, so the paper would have opened. It was the
+     button that lied.
+
+     get_dashboard(mobile) returns the same category/post/paper shape but
+     applies the subscription, so a subscriber gets 'unlocked' instead of
+     'locked', and 'continue' for an attempt already under way.
+     ----------------------------------------------------------------- */
+  function cacheKey() {
+    const s = Session.get();
+    return 'ne_catalog_v3' + (s && s.mobile ? '_' + s.mobile : '');
+  }
+
+  function isOpen(p) {
+    return p.status === 'free' || p.status === 'unlocked' || p.status === 'continue';
+  }
+
+  async function fetchCatalog() {
+    const s = Session.get();
+    return (s && s.mobile)
+      ? await api('get_dashboard', { p_mobile: s.mobile })
+      : await api('get_catalog');
+  }
 
   /* --------------------------------------------------------------------
      Category icons, matched on the NAME rather than a hardcoded ID map.
@@ -127,7 +157,7 @@
      ----------------------------------------------------------------- */
   async function load() {
     try {
-      const raw = localStorage.getItem(CACHE_KEY);
+      const raw = localStorage.getItem(cacheKey());
       if (raw) {
         const c = JSON.parse(raw);
         if (Date.now() - c.time < CACHE_TTL) {
@@ -141,7 +171,7 @@
 
     showLoader('loading', 'Loading departments...');
     try {
-      catalog = await api('get_catalog');
+      catalog = await fetchCatalog();
       cache();
       render();
     } catch (e) {
@@ -151,10 +181,10 @@
   }
 
   async function refresh() {
-    try { catalog = await api('get_catalog'); cache(); render(); } catch (e) {}
+    try { catalog = await fetchCatalog(); cache(); render(); } catch (e) {}
   }
   function cache() {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ time: Date.now(), data: catalog })); } catch (e) {}
+    try { localStorage.setItem(cacheKey(), JSON.stringify({ time: Date.now(), data: catalog })); } catch (e) {}
   }
 
   /* --------------------------------------------------------------------
@@ -185,7 +215,7 @@
       let papers = 0, free = 0;
       posts.forEach(function (p) {
         papers += (p.papers || []).length;
-        free   += (p.papers || []).filter(function (x) { return x.status === 'free'; }).length;
+        free   += (p.papers || []).filter(isOpen).length;
       });
 
       const open = q ? ' open' : '';
@@ -225,7 +255,7 @@
 
   function renderPost(p) {
     const papers = (p.papers || []);
-    const hasFree = papers.some(function (x) { return x.status === 'free'; });
+    const hasFree = papers.some(isOpen);
 
     return '<div class="post">' +
       '<div class="post-name">' + esc(pick(p.nameEn, p.nameKn)) + '</div>' +
@@ -242,8 +272,22 @@
     '</div>';
   }
 
+  /* Four states, not two. Treating everything openable as "FREE" would tell
+     a subscriber that papers they paid for are free, which is as wrong as
+     the Unlock button was - just in the other direction. */
+  const PAPER_STATE = {
+    free:      { badge:'badge-free',   en:'FREE',      kn:'ಉಚಿತ',
+                 btnEn:'Try free',     btnKn:'ಉಚಿತ ಪ್ರಯತ್ನ', primary:true },
+    unlocked:  { badge:'badge-free',   en:'INCLUDED',  kn:'ಸೇರಿದೆ',
+                 btnEn:'Start',        btnKn:'ಪ್ರಾರಂಭಿಸಿ',   primary:true },
+    continue:  { badge:'badge-free',   en:'IN PROGRESS', kn:'ನಡೆಯುತ್ತಿದೆ',
+                 btnEn:'Resume',       btnKn:'ಮುಂದುವರಿಸಿ',   primary:true },
+    locked:    { badge:'badge-locked', en:'LOCKED',    kn:'ಲಾಕ್',
+                 btnEn:'Unlock',       btnKn:'ಅನ್‌ಲಾಕ್',     primary:false },
+  };
+
   function renderPaper(p) {
-    const free = p.status === 'free';
+    const st = PAPER_STATE[p.status] || PAPER_STATE[isOpen(p) ? 'unlocked' : 'locked'];
     const id = esc(p.paperId);
     return '<div class="paper">' +
       '<div class="paper-year">' + esc(p.year || '—') + '</div>' +
@@ -252,14 +296,14 @@
         (p.questionCount && p.durationMinutes ? ' · ' : '') +
         (p.durationMinutes ? p.durationMinutes + ' min' : '') +
       '</div>' +
-      '<span class="badge ' + (free ? 'badge-free' : 'badge-locked') + '" style="display:block;margin-bottom:7px">' +
-        (free ? 'FREE' : 'LOCKED') +
+      '<span class="badge ' + st.badge + '" style="display:block;margin-bottom:7px" ' +
+        'data-en="' + st.en + '" data-kn="' + st.kn + '">' + st.en +
       '</span>' +
-      (free
+      (st.primary
         ? '<button class="btn btn-primary btn-sm" onclick="startExam(\'' + id + '\')" ' +
-          'data-en="Try free" data-kn="ಉಚಿತ ಪ್ರಯತ್ನ">Try free</button>'
+          'data-en="' + st.btnEn + '" data-kn="' + st.btnKn + '">' + st.btnEn + '</button>'
         : '<button class="btn btn-ghost btn-sm" onclick="location.href=\'subscribe.html\'" ' +
-          'data-en="Unlock" data-kn="ಅನ್‌ಲಾಕ್">Unlock</button>') +
+          'data-en="' + st.btnEn + '" data-kn="' + st.btnKn + '">' + st.btnEn + '</button>') +
     '</div>';
   }
 
